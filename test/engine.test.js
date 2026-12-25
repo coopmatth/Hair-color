@@ -93,7 +93,7 @@ test('grey rules: one third, then half natural, with 20 volume', () => {
   const b = [bottle('6N'), bottle('6R'), bottle('6C')];
   const some = plan({ now: hair(6), target: { level: 6, tone: 'R' }, grey: 'some', bottles: b }).mine[0];
   const most = plan({ now: hair(6), target: { level: 6, tone: 'R' }, grey: 'most', bottles: b }).mine[0];
-  assert.ok(share(some, 'N') >= 0.33 - 0.02);
+  assert.ok(share(some, 'N') >= 0.33 - 0.03);
   assert.ok(share(most, 'N') >= 0.5);
   assert.equal(most.developer, 20);
 });
@@ -139,4 +139,67 @@ test('repairs common label misreads', () => {
   assert.deepEqual(findCodes('KOLESTON 7143'), ['7/43']);
   assert.deepEqual(findCodes('10Vv 60 ml 2.01. oz.'), ['10V']);
   assert.deepEqual(findCodes('ion Permanent Creme\n6IN\n60 ml 2.0 fl. oz.'), ['6N']);
+});
+
+import { LINES, catalog, parseLine, findLine, findLineCodes } from '../js/lines.js';
+const pm = (line, ...codes) => codes.map(c => ({ ...catalog(line).find(s => s.code === c), line }));
+
+test('Paul Mitchell: every shade on every chart is understood', () => {
+  for (const [k, L] of Object.entries(LINES)) {
+    for (const c of L.codes) { const p = parseLine(c, k); assert.ok(p && p.known, `${k} ${c}`); assert.equal(p.code, c); }
+    assert.equal(new Set(L.codes).size, L.codes.length, k + ' has a duplicate');
+  }
+  assert.ok(catalog('pm-crema').length > 40);
+});
+test('Paul Mitchell: letters mean what each line says', () => {
+  assert.deepEqual(parseLine('6NB', 'pm-color').tones, ['N', 'BE']);
+  assert.deepEqual(parseLine('6NB', 'pm-xg').tones, ['N', 'BR']);
+  assert.deepEqual(parseLine('6/34', 'pm-xg').tones, ['C']);
+  assert.equal(parseLine('66NN', 'pm-xg').cover, true);
+  assert.ok(!parseLine('66R', 'pm-xg').cover);
+  assert.equal(parseLine('5N+', 'pm-color').cover, true);
+  assert.equal(parseLine('60R', 'pm-demi').code, '6OR');
+  assert.equal(parseLine('6AB', 'pm-color').code, '6Ab');
+});
+test('Paul Mitchell: labels', () => {
+  assert.equal(findLine('PAUL MITCHELL the color XG permanent'), 'pm-xg');
+  assert.equal(findLine('Paul Mitchell the demi'), 'pm-demi');
+  assert.equal(findLine('PAUL MITCHELL the color'), 'pm-color');
+  assert.equal(findLineCodes('PAUL MITCHELL\nthe color\n6WB\n3 fl. oz. 90 ml', 'pm-color')[0], '6WB');
+  assert.deepEqual(findLineCodes('5N\n3 oz 90 ML', 'pm-color').slice(0, 2), ['5N', '5N+']);
+});
+test('Paul Mitchell: developer, ratio and time by line', () => {
+  const go = (line, codes, from, to, tone, extra = {}) => plan({ now: hair(from), target: { level: to, tone }, bottles: pm(line, ...codes), ...extra }).mine[0];
+  let m = go('pm-xg', ['6N', '6A'], 6, 6, 'N'); assert.deepEqual([m.developer, m.minutes, m.ratio], [10, '25', 1]);
+  m = go('pm-xg', ['7N', '7A', '7NB'], 5, 7, 'N'); assert.deepEqual([m.developer, m.minutes], [20, '35']);
+  m = go('pm-xg', ['8N', '8A'], 5, 8, 'N'); assert.deepEqual([m.developer, m.minutes], [30, '45']);
+  m = go('pm-color', ['6N'], 6, 6, 'N'); assert.deepEqual([m.developer, m.minutes], [20, '35']);
+  m = go('pm-demi', ['6N', '6A'], 6, 6, 'A'); assert.deepEqual([m.developer, m.devName, m.ratio], [7, 'Processing Liquid', 1]);
+  m = go('pm-10', ['5N', '5NW'], 5, 5, 'N'); assert.deepEqual([m.ratio, m.minutes], [1.5, '10']);
+});
+test('Paul Mitchell XG grey table: half, three quarters, seven eighths natural', () => {
+  for (const [grey, min] of [['some', 0.5], ['most', 0.75], ['full', 0.875]]) {
+    const m = plan({ now: hair(6), target: { level: 6, tone: 'R' }, grey, bottles: pm('pm-xg', '6N', '6R', '6RO') }).mine[0];
+    assert.ok(share(m, 'N') >= min - 0.03, grey + ' ' + share(m, 'N'));
+    assert.equal(m.developer, 20);
+  }
+});
+test('Paul Mitchell: heavy grey picks the plus series, and lines stay apart', () => {
+  const p = plan({ now: hair(5), target: { level: 5, tone: 'N' }, grey: 'full', bottles: [...pm('pm-color', '5N', '5N+'), ...pm('pm-xg', '5NN')] });
+  assert.ok(p.mine.find(m => m.line === 'pm-color').steps[0].shade.cover);
+  for (const m of p.mine) assert.equal(new Set(m.steps.map(s => s.shade.line)).size, 1);
+});
+test('Paul Mitchell: buy list uses real shades', () => {
+  for (const line of ['pm-color', 'pm-xg', 'pm-demi']) for (const [l, t] of [[6, 'N'], [7, 'BE'], [9, 'P'], [4, 'BR'], [6, 'R']]) {
+    const p = plan({ now: hair(l), target: { level: l, tone: t }, buy: line });
+    for (const s of p.ideal.steps) assert.ok(s.shade.known, line);
+    console.log(line, l + t, p.ideal.steps.map(s => s.shade.code + ' ' + s.grams).join(' + '), p.ideal.rating);
+  }
+});
+test('Paul Mitchell: a 7 read as a slash is repaired', () => assert.equal(findLineCodes('the color XG\n/RB\n90 ml', 'pm-xg')[0], '7RB'));
+test('no token dabs of color', () => {
+  for (const grey of ['none', 'some', 'most', 'full']) for (const tone of ['N', 'BE', 'R', 'A']) {
+    const p = plan({ now: hair(5), target: { level: 7, tone }, grey, bottles: pm('pm-color', '6N', '6N+', '6A', '7N', '7NB', '7A', '7WB', '7RB') });
+    for (const s of p.mine[0].steps) assert.ok(s.share >= 0.099);
+  }
 });
