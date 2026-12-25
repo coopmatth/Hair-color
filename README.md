@@ -9,7 +9,9 @@ A phone app for mixing hair color.
 
 ## Open it on a phone
 
-Turn on hosting once: **Settings > Pages > Deploy from a branch > `main` and `/ (root)` > Save**. A minute or two later the app is at **https://coopmatth.github.io/Hair-color/**. In the browser's Share or menu button, choose **Add to Home Screen**. It works offline after the first use.
+**https://coopmatth.github.io/Hair-color/**
+
+In the browser's Share or menu button, choose **Add to Home Screen**. It works offline after the first use.
 
 Photos, bottles and saved mixes stay on the phone. Nothing is uploaded.
 
@@ -34,6 +36,6 @@ Rules the app follows:
 - `js/shades.js`: tones, brand numbering and letter codes.
 - `js/engine.js`: developer rules, amounts by hair length, and the blend search.
 
-No build step. `npm test` runs the checks. `npm start` serves it locally.
+No build step. Every push to `main` that passes the tests goes live on its own. `npm test` runs the checks. `npm start` serves it locally.
 
 Label reading uses [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0). The typeface is Sofia Sans (OFL).

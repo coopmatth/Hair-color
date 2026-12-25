@@ -1,10 +1,17 @@
-name: Test
-on: [push, pull_request]
+name: Test and publish
+on:
+  push: { branches: [main] }
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm test
+      # GitHub Pages serves the gh-pages branch, so passing code on main goes live here.
+      - if: github.event_name == 'push'
+        run: git push --force origin HEAD:gh-pages
