@@ -1,0 +1,1 @@
+{"name":"hair-color","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js","start":"npx serve ."}}
